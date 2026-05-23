@@ -1,0 +1,21 @@
+{
+  "name": "comptia-network-plus-master-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Full-stack AI-powered CompTIA Network+ N10-009 exam simulator.",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,green \"npm run dev -w @nplus/backend\" \"npm run dev -w @nplus/frontend\"",
+    "build": "npm run build -w @nplus/backend && npm run build -w @nplus/frontend",
+    "lint": "npm run lint -w @nplus/frontend",
+    "db:generate": "npm run db:generate -w @nplus/backend",
+    "db:push": "npm run db:push -w @nplus/backend",
+    "db:seed": "npm run db:seed -w @nplus/backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.6.3"
+  }
+}

@@ -1,0 +1,263 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  MULTIPLE_RESPONSE
+  SCENARIO
+  DRAG_DROP
+  MATCHING
+  PBQ
+  TROUBLESHOOTING_LAB
+  CLI_SIMULATION
+  LOG_ANALYSIS
+  NETWORK_DIAGRAM
+  SUBNETTING
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  CERTIFICATION
+  HARD_PBQ
+}
+
+enum ExamStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+}
+
+enum ReadinessLevel {
+  BEGINNER
+  INTERMEDIATE
+  NEAR_EXAM_READY
+  EXAM_READY
+  HIGH_PROBABILITY_PASS
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  role         Role          @default(USER)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  exams        Exam[]
+  answers      Answer[]
+  reports      Report[]
+  weakAreas    WeakArea[]
+  studyPlans   StudyPlan[]
+  pbqResults   PBQResult[]
+  analytics    Analytics[]
+  leaderboard  Leaderboard?
+}
+
+model Question {
+  id             String          @id @default(cuid())
+  examCode       String          @default("N10-009")
+  domain         String
+  topic          String
+  type           QuestionType
+  difficulty     Difficulty
+  stem           String
+  scenario       String?
+  commandOutput  String?
+  diagram        Json?
+  options        Json
+  correctAnswer  Json
+  explanation    Json
+  pbqConfig      Json?
+  tags           Json            @default("[]")
+  source         String          @default("prompt-syllabus")
+  generatedByAi  Boolean         @default(false)
+  active         Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  examItems      ExamItem[]
+  answers        Answer[]
+  pbqResults     PBQResult[]
+
+  @@index([domain, topic])
+  @@index([type, difficulty])
+}
+
+model Exam {
+  id              String          @id @default(cuid())
+  userId          String
+  examCode        String          @default("N10-009")
+  mode            String          @default("CERTIFICATION")
+  status          ExamStatus      @default(IN_PROGRESS)
+  totalQuestions  Int             @default(90)
+  durationSeconds Int             @default(5400)
+  startedAt       DateTime        @default(now())
+  submittedAt     DateTime?
+  scoreRaw        Float           @default(0)
+  scorePercent    Float           @default(0)
+  scoreScaled     Int             @default(100)
+  passed          Boolean         @default(false)
+  readinessLevel  ReadinessLevel  @default(BEGINNER)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items           ExamItem[]
+  answers         Answer[]
+  report          Report?
+  pbqResults      PBQResult[]
+
+  @@index([userId, createdAt])
+}
+
+model ExamItem {
+  id               String    @id @default(cuid())
+  examId           String
+  questionId       String
+  position         Int
+  domain           String
+  type             QuestionType
+  maxPoints        Float     @default(1)
+  pointsEarned     Float     @default(0)
+  answer           Json?
+  correct          Boolean?
+  markedForReview  Boolean   @default(false)
+  timeSpentSeconds Int       @default(0)
+  createdAt        DateTime  @default(now())
+  exam             Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question         Question  @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([examId, position])
+  @@unique([examId, questionId])
+}
+
+model Answer {
+  id               String    @id @default(cuid())
+  userId           String
+  examId           String
+  questionId       String
+  answer           Json
+  isCorrect        Boolean
+  pointsEarned     Float
+  maxPoints        Float
+  timeSpentSeconds Int
+  markedForReview  Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam             Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question         Question  @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([examId])
+}
+
+model Report {
+  id                         String         @id @default(cuid())
+  userId                     String
+  examId                     String         @unique
+  finalScore                 Int
+  percentage                 Float
+  passFail                   String
+  readinessScore             Float
+  readinessLevel             ReadinessLevel
+  weakestDomains             Json
+  strongestDomains           Json
+  timeAnalysis               Json
+  accuracyAnalysis           Json
+  topicBreakdown             Json
+  suggestedImprovementAreas  Json
+  recommendedStudyPlan       Json
+  recommendedRevisionTopics  Json
+  pbqPerformance             Json
+  troubleshootingSkillRating Float
+  protocolMemorizationRating Float
+  feedback                   Json
+  createdAt                  DateTime       @default(now())
+  user                       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam                       Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+}
+
+model WeakArea {
+  id           String   @id @default(cuid())
+  userId       String
+  domain       String
+  topic        String
+  severity     Float
+  attempts     Int      @default(0)
+  accuracy     Float    @default(0)
+  lastSeenAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, domain, topic])
+  @@index([userId, severity])
+}
+
+model StudyPlan {
+  id        String   @id @default(cuid())
+  userId    String
+  planType  String
+  title     String
+  days      Json
+  focus     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PBQResult {
+  id               String   @id @default(cuid())
+  userId           String
+  examId           String?
+  questionId       String
+  labType          String
+  score            Float
+  maxScore         Float
+  stepsCompleted   Json
+  missedObjectives Json
+  createdAt        DateTime @default(now())
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam             Exam?    @relation(fields: [examId], references: [id], onDelete: SetNull)
+  question         Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+}
+
+model Analytics {
+  id                String   @id @default(cuid())
+  userId            String
+  window            String
+  averageScore      Float
+  pbqAccuracy       Float
+  troubleshooting   Float
+  protocolMemory    Float
+  studyStreak       Int
+  heatmap           Json
+  topicMastery      Json
+  rankEstimate      String
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Leaderboard {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  displayName    String
+  bestScore      Int      @default(100)
+  averageScore   Float    @default(0)
+  examsCompleted Int      @default(0)
+  rankEstimate   String   @default("Unranked")
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

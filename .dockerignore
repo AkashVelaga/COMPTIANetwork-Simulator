@@ -1,0 +1,9 @@
+node_modules
+apps/*/node_modules
+apps/frontend/.next
+apps/backend/dist
+.env
+.env.local
+npm-debug.log
+coverage
+.git
